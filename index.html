@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <link rel="stylesheet" href="index_style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>Expense Tracker</h2>
+        <div class="totals-banner">
+            <span class="total-expense">Total Expense: ₱0.00</span>
+            <span class="total-income">Total Income: ₱0.00</span>
+            <span class="remaining-budget">Remaining Budget: ₱0.00</span>
+        </div>
+        <br>
+        <span class="current-month-year">
+            <!-- Month and Year will be inserted here -->
+        </span>
+        <form>
+            <div class="form-group">
+                <label for="desc">Description</label>
+                <input type="text" id="desc" name="desc" placeholder="Enter description" required autocomplete="off">
+            </div>
+            <div class="form-group">
+                <label for="amount">Amount</label>
+                <input type="number" id="amount" name="amount" placeholder="Enter amount" required min="0" step="0.01" inputmode="decimal">
+            </div>
+            <div class="form-group">
+                <label for="date">Date</label>
+                <input type="date" id="date" name="date"  required>
+            </div>
+            <div class="btn-group">
+                <button type="button" class="expense-btn">Expense</button>
+                <button type="button" class="income-btn">Income</button>
+            </div>
+        </form>
+        
+        <div style="text-align:center; margin-top:1.5rem;">
+            <a href="transactions.html">
+                <button type="button" class="view-transactions-btn">
+                    View Transactions
+                </button>
+            </a>
+        </div>
+        <div class="last-transaction" style="margin-top: 1rem; font-weight: bold;">
+            Last Transaction: <span class="last-transaction-details">None</span>
+        </div>
+
+        <div style="text-align:center; margin-top:1rem; font-size:0.9rem; color:#6c757d;">
+            <p>Made with ❤️ by vgalvoso</p>
+        </div>
+    </div>
+    <script>
+        const monthYearSpan = document.querySelector('.current-month-year');
+        const now = new Date();
+        const options = { day:'numeric', month: 'long', year: 'numeric' };
+        monthYearSpan.textContent = 'As of '+now.toLocaleDateString(undefined, options);
+
+        var y = now.getFullYear();
+        var m = now.getMonth() + 1;
+        var d = now.getDate();
+
+        m = m < 10 ? "0" + m : m;
+        d = d < 10 ? "0" + d : d;
+
+        document.querySelector("input[type=date]").value = y + "-" + m + "-" + d;
+
+        function getTransactions() {
+            return JSON.parse(localStorage.getItem('transactions')) || [];
+        }
+
+        function saveTransaction(desc, amount, type, date) {
+            const transactions = getTransactions();
+            // If date is provided, add current time to it
+            let dateTime;
+            if (date) {
+            const now = new Date();
+            const time = now.toTimeString().slice(0, 8); // HH:MM:SS
+            dateTime = date + 'T' + time;
+            } else {
+            dateTime = new Date().toISOString();
+            }
+            transactions.push({
+                desc,
+                amount: type === 'expense' ? -Math.abs(amount) : Math.abs(amount),
+                type,
+                date: dateTime
+            });
+            localStorage.setItem('transactions', JSON.stringify(transactions));
+        }
+
+        function updateTotals() {
+            const transactions = getTransactions();
+            let totalExpense = 0, totalIncome = 0;
+            transactions.forEach(t => {
+                if (t.amount < 0) totalExpense += t.amount;
+                else totalIncome += t.amount;
+            });
+
+            totalExpense = Math.abs(totalExpense);
+            let remainingBudget = totalIncome - totalExpense;
+            totalExpense = convertToCurrency(totalExpense);
+            totalIncome = convertToCurrency(totalIncome);
+            remainingBudget = convertToCurrency(remainingBudget);
+            
+
+            document.querySelector('.total-expense').textContent = `Total Expense: ${totalExpense}`;
+            document.querySelector('.total-income').textContent = `Total Income: ${totalIncome}`;
+            document.querySelector('.remaining-budget').textContent = `Remaining Budget: ${remainingBudget}`;
+        }
+
+        function convertToCurrency(amount) {
+            return new Intl.NumberFormat('en-PH', {
+                style: 'currency',
+                currency: 'PHP',
+            }).format(amount);
+        }
+
+        document.querySelector('.expense-btn').onclick = function() {
+            const desc = document.getElementById('desc').value.trim();
+            const amount = parseFloat(document.getElementById('amount').value);
+            const date = document.getElementById('date').value;
+            if (desc && amount > 0) {
+                saveTransaction(desc, amount, 'expense', date);
+                updateTotals();
+                document.querySelector('form').reset();
+            }
+        };
+
+        document.querySelector('.income-btn').onclick = function() {
+            const desc = document.getElementById('desc').value.trim();
+            const amount = parseFloat(document.getElementById('amount').value);
+            const date = document.getElementById('date').value;
+            if (desc && amount > 0) {
+                saveTransaction(desc, amount, 'income', date);
+                updateTotals();
+                document.querySelector('form').reset();
+            }
+        };
+
+        function showLastTransaction() {
+            const transactions = getTransactions();
+            if (transactions.length === 0) {
+                document.querySelector('.last-transaction-details').textContent = "None";
+                return;
+            }
+
+            const last = transactions[transactions.length - 1];
+            const typeIcon = last.type === 'expense' ? '🔴' : '🟢';
+            const formattedAmount = convertToCurrency(Math.abs(last.amount));
+            const formattedDate = new Date(last.date).toLocaleString();
+
+            document.querySelector('.last-transaction-details').textContent =
+                `${typeIcon} ${last.desc} - ${formattedAmount} on ${formattedDate}`;
+        }
+
+
+        updateTotals();
+        showLastTransaction();
+    </script>
+</body>
+</html>

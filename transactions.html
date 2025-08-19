@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Transactions</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="transactions_style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h2>Transactions</h2>
+
+    <div class="filter-section">
+      <label for="filterType">Filter by</label>
+      <select id="filterType" onchange="toggleInputs()">
+        <option value="daily">Daily</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+        <option value="all">All</option>
+      </select>
+
+      <input type="date" id="dailyInput" />
+      <input type="month" id="monthlyInput" style="display:none;" />
+      <input type="number" id="yearlyInput" placeholder="Enter year" min="2000" max="2100" style="display:none;" />
+
+      <div style="display:flex; flex-flow: row; justify-content: space-between; align-items: center; margin-top: 1rem; gap: 1rem;">
+        <button onclick="renderTransactions()">Apply</button>
+        <button class="export-btn" onclick="exportToExcel();">
+        <img src="https://img.icons8.com/fluency/20/000000/ms-excel.png" alt="Excel" />
+        Export
+        </button>
+
+      </div>
+
+    </div>
+
+    <div class="totals-banner" id="summary"></div>
+    <div class="transactions"></div>
+
+    <div class="btn-group">
+        <button class="back-btn" onclick="window.location.href='index.html'">← Back</button>
+        <button class="reset-btn" onclick="resetTransactions();">Reset</button>
+    </div>
+    
+  </div>
+
+  <script>
+    function getTransactions() {
+      return JSON.parse(localStorage.getItem('transactions')) || [];
+    }
+
+    function toggleInputs() {
+      const type = document.getElementById('filterType').value;
+      document.getElementById('dailyInput').style.display = type === 'daily' ? 'block' : 'none';
+      document.getElementById('monthlyInput').style.display = type === 'monthly' ? 'block' : 'none';
+      document.getElementById('yearlyInput').style.display = type === 'yearly' ? 'block' : 'none';
+    }
+
+    function filterTransactions(transactions, type) {
+      const dailyDate = document.getElementById('dailyInput').value;
+      const monthlyValue = document.getElementById('monthlyInput').value;
+      const yearlyValue = document.getElementById('yearlyInput').value;
+
+      return transactions.filter(t => {
+        const txDate = new Date(t.date);
+        if (type === 'daily' && dailyDate) {
+          const filterDate = new Date(dailyDate);
+          return txDate.toDateString() === filterDate.toDateString();
+        } else if (type === 'monthly' && monthlyValue) {
+          const [year, month] = monthlyValue.split('-').map(Number);
+          return txDate.getFullYear() === year && txDate.getMonth() === month - 1;
+        } else if (type === 'yearly' && yearlyValue) {
+          return txDate.getFullYear() === parseInt(yearlyValue);
+        }
+        return true;
+      });
+    }
+
+    function groupByDate(transactions) {
+      const groups = {};
+      transactions.forEach(t => {
+        const date = new Date(t.date).toLocaleDateString();
+        if (!groups[date]) groups[date] = [];
+        groups[date].push(t);
+      });
+      return groups;
+    }
+
+    function renderTransactions() {
+      const container = document.querySelector('.transactions');
+      const summary = document.getElementById('summary');
+      container.innerHTML = '';
+      summary.innerHTML = '';
+
+      const filterType = document.getElementById('filterType').value;
+      let transactions = getTransactions();
+      transactions = filterTransactions(transactions, filterType);
+
+      let income = 0, expense = 0;
+      transactions.forEach(t => {
+        if (t.amount < 0) expense += Math.abs(t.amount);
+        else income += t.amount;
+      });
+
+      summary.innerHTML = `
+        <span class="total-expense">Total Expense: ${convertToCurrency(expense)}</span>
+        <span class="total-income">Total Income: ${convertToCurrency(income)}</span>
+        <span class="remaining-budget">Net: ${convertToCurrency(income - expense)}</span>
+      `;
+
+      const groups = groupByDate(transactions);
+      Object.keys(groups).sort((a, b) => new Date(b) - new Date(a)).forEach(date => {
+        const groupDiv = document.createElement('div');
+        groupDiv.innerHTML = `<div class="date-header">${date}</div>`;
+        groups[date].forEach(t => {
+          const time = new Date(t.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          groupDiv.innerHTML += `
+            <div class="transaction">
+              <div class="info">
+                <span class="time">${time}</span>
+                <span class="desc">${t.desc}</span>
+              </div>
+              <span class="amount ${t.amount < 0 ? 'minus' : 'plus'}">
+                ${t.amount < 0 ? '-' : '+'}${convertToCurrency(Math.abs(t.amount))}
+              </span>
+            </div>
+          `;
+        });
+        container.appendChild(groupDiv);
+      });
+    }
+
+    function resetTransactions() {
+      if (!confirm("Are you sure you want to reset all transactions?")) return;
+      localStorage.removeItem('transactions');
+      renderTransactions();
+    }
+
+    function convertToCurrency(amount) {
+      return new Intl.NumberFormat('en-PH', {
+        style: 'currency',
+        currency: 'PHP',
+      }).format(amount);
+    }
+
+    toggleInputs();
+    renderTransactions();
+
+    function exportToExcel() {
+  const filterType = document.getElementById('filterType').value;
+  let transactions = getTransactions();
+  transactions = filterTransactions(transactions, filterType);
+
+  if (transactions.length === 0) {
+    alert("No transactions to export.");
+    return;
+  }
+
+  const data = transactions.map(t => {
+    const dateObj = new Date(t.date);
+    return {
+      Date: dateObj.toLocaleDateString(),
+      Time: dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      Description: t.desc,
+      Amount: t.amount
+    };
+  });
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Transactions");
+
+  XLSX.writeFile(workbook, "transactions.xlsx");
+}
+
+  </script>
+</body>
+</html>
