@@ -15,12 +15,15 @@
       <label for="filterType">Filter by</label>
       <select id="filterType" onchange="toggleInputs()">
         <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
         <option value="monthly">Monthly</option>
         <option value="yearly">Yearly</option>
         <option value="all">All</option>
       </select>
 
       <input type="date" id="dailyInput" />
+      <label for="weeklyInput" id="weeklyLabel" style="display:none;">Start Date (7 Days)</label>
+      <input type="date" id="weeklyInput" style="display:none;" />
       <input type="month" id="monthlyInput" style="display:none;" />
       <input type="number" id="yearlyInput" placeholder="Enter year" min="2000" max="2100" style="display:none;" />
 
@@ -40,7 +43,7 @@
 
     <div class="btn-group">
         <button class="back-btn" onclick="window.location.href='index.html'">← Back</button>
-        <button class="reset-btn" onclick="resetTransactions();">Reset</button>
+        <button class="reset-btn" onclick="resetTransactions();">Clear Data</button>
     </div>
     
   </div>
@@ -52,30 +55,78 @@
 
     function toggleInputs() {
       const type = document.getElementById('filterType').value;
-      document.getElementById('dailyInput').style.display = type === 'daily' ? 'block' : 'none';
-      document.getElementById('monthlyInput').style.display = type === 'monthly' ? 'block' : 'none';
-      document.getElementById('yearlyInput').style.display = type === 'yearly' ? 'block' : 'none';
+
+      // Reset all inputs
+      document.getElementById('dailyInput').style.display = 'none';
+      document.getElementById('monthlyInput').style.display = 'none';
+      document.getElementById('yearlyInput').style.display = 'none';
+      document.getElementById('weeklyInput').style.display = 'none';
+      document.getElementById('weeklyLabel').style.display = 'none';
+
+      // Clear all values (optional but cleaner)
+      document.getElementById('dailyInput').value = '';
+      document.getElementById('monthlyInput').value = '';
+      document.getElementById('yearlyInput').value = '';
+      document.getElementById('weeklyInput').value = '';
+
+      if (type === 'daily') document.getElementById('dailyInput').style.display = 'block';
+      if (type === 'monthly') document.getElementById('monthlyInput').style.display = 'block';
+      if (type === 'yearly') document.getElementById('yearlyInput').style.display = 'block';
+      if (type === 'weekly') {
+        document.getElementById('weeklyInput').style.display = 'block';
+        document.getElementById('weeklyLabel').style.display = 'block';
+      }
     }
+
 
     function filterTransactions(transactions, type) {
       const dailyDate = document.getElementById('dailyInput').value;
       const monthlyValue = document.getElementById('monthlyInput').value;
       const yearlyValue = document.getElementById('yearlyInput').value;
+      const weeklyValue = document.getElementById('weeklyInput').value;
+
+      if (
+        (filterType === 'daily' && !dailyDate) ||
+        (filterType === 'monthly' && !monthlyValue) ||
+        (filterType === 'yearly' && !yearlyValue) ||
+        (filterType === 'weekly' && !weeklyValue)
+      ) {
+        alert("Please select a valid date for the chosen filter.");
+        return;
+      }
 
       return transactions.filter(t => {
         const txDate = new Date(t.date);
+        if (isNaN(txDate)) return false;
+
         if (type === 'daily' && dailyDate) {
           const filterDate = new Date(dailyDate);
           return txDate.toDateString() === filterDate.toDateString();
-        } else if (type === 'monthly' && monthlyValue) {
+        } 
+        else if (type === 'monthly' && monthlyValue) {
           const [year, month] = monthlyValue.split('-').map(Number);
           return txDate.getFullYear() === year && txDate.getMonth() === month - 1;
-        } else if (type === 'yearly' && yearlyValue) {
+        } 
+        else if (type === 'yearly' && yearlyValue) {
           return txDate.getFullYear() === parseInt(yearlyValue);
+        } 
+        else if (type === 'weekly' && weeklyValue) {
+          const startDate = new Date(weeklyValue);
+          const endDate = new Date(startDate);
+          endDate.setDate(endDate.getDate() + 6); // 7-day week
+
+          // Normalize to date-only
+          txDate.setHours(0, 0, 0, 0);
+          startDate.setHours(0, 0, 0, 0);
+          endDate.setHours(23, 59, 59, 999);
+
+          return txDate >= startDate && txDate <= endDate;
         }
-        return true;
+
+        return true; // for 'all' or fallback
       });
     }
+
 
     function groupByDate(transactions) {
       const groups = {};
@@ -148,31 +199,54 @@
     renderTransactions();
 
     function exportToExcel() {
-  const filterType = document.getElementById('filterType').value;
-  let transactions = getTransactions();
-  transactions = filterTransactions(transactions, filterType);
+      const filterType = document.getElementById('filterType').value;
+      let transactions = getTransactions();
+      transactions = filterTransactions(transactions, filterType);
 
-  if (transactions.length === 0) {
-    alert("No transactions to export.");
-    return;
-  }
+      if (transactions.length === 0) {
+        alert("No transactions to export.");
+        return;
+      }
 
-  const data = transactions.map(t => {
-    const dateObj = new Date(t.date);
-    return {
-      Date: dateObj.toLocaleDateString(),
-      Time: dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      Description: t.desc,
-      Amount: t.amount
-    };
-  });
+      // Build filename suffix based on filter and input value
+      let suffix = 'all'; // default
+      if (filterType === 'daily') {
+        const dailyDate = document.getElementById('dailyInput').value;
+        if (dailyDate) suffix = `daily_${dailyDate}`;
+      } else if (filterType === 'weekly') {
+        const weeklyDate = document.getElementById('weeklyInput').value;
+        if (weeklyDate) suffix = `weekly_${weeklyDate}`;
+      } else if (filterType === 'monthly') {
+        const monthlyValue = document.getElementById('monthlyInput').value;
+        if (monthlyValue) suffix = `monthly_${monthlyValue}`;
+      } else if (filterType === 'yearly') {
+        const yearlyValue = document.getElementById('yearlyInput').value;
+        if (yearlyValue) suffix = `yearly_${yearlyValue}`;
+      }
 
-  const worksheet = XLSX.utils.json_to_sheet(data);
-  const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, worksheet, "Transactions");
+      const filename = `transactions_${suffix}.xlsx`;
 
-  XLSX.writeFile(workbook, "transactions.xlsx");
-}
+      const data = transactions.map(t => {
+        const dateObj = new Date(t.date);
+        return {
+          Date: dateObj.toLocaleDateString(),
+          Time: dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          Description: t.desc,
+          Amount: t.amount
+        };
+      });
+
+      const worksheet = XLSX.utils.json_to_sheet(data);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "Transactions");
+      XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet([{
+        TotalExpense: convertToCurrency(Math.abs(transactions.reduce((sum, t) => sum + (t.amount < 0 ? t.amount : 0), 0))),
+        TotalIncome: convertToCurrency(transactions.reduce((sum, t) => sum + (t.amount > 0 ? t.amount : 0), 0)),
+        RemainingBudget: convertToCurrency(transactions.reduce((sum, t) => sum + t.amount, 0))
+      }]), "Summary");
+
+      XLSX.writeFile(workbook, filename);
+    }
 
   </script>
 </body>

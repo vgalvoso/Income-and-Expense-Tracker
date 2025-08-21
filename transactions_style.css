@@ -107,7 +107,7 @@
     right: 24px;
     z-index: 100;
     padding: 12px 20px;
-    border-radius: 50px;
+    border-radius: 6px;
     border: none;
     background: #eee;
     font-size: 1.2em;
@@ -119,11 +119,12 @@
     background: #e0e0e0;
 }
 .reset-btn {
+    position: fixed;
     bottom: 24px;
     left: 16px;
     z-index: 100;
     padding: 12px 20px;
-    border-radius: 50px;
+    border-radius: 6px;
     border: none;
     background: #ff4c4c;
     color: #fff;
@@ -132,6 +133,11 @@
     box-shadow: 0 2px 8px rgba(255,76,76,0.08);
     transition: background 0.2s, box-shadow 0.2s;
 }
+.reset-btn:hover {
+    background: #d32f2f;
+    box-shadow: 0 2px 8px rgba(211,47,47,0.10);
+}
+
 .totals-banner {
     display: flex;
     justify-content: space-between;
@@ -148,7 +154,7 @@
     color: #ff4c4c;
 }
 .total-income {
-    color: #ffb300;
+    color: #00B34A;
 }
 .remaining-budget {
     color: #23262f;

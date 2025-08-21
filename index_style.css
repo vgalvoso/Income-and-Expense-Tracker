@@ -40,7 +40,7 @@ h2 {
     color: #ff4c4c;
 }
 .total-income {
-    color: #ffb300;
+    color: #00B34A;
 }
 .form-group {
     margin-bottom: 1rem;
@@ -90,12 +90,12 @@ button {
     background: #d32f2f;
 }
 .income-btn {
-    background: #ffb300;
-    color: #23262f;
+    background: #00C853;
+    color: #fff;
     box-shadow: 0 2px 8px rgba(255,179,0,0.10);
 }
 .income-btn:hover {
-    background: #ffa000;
+    background: #00B34A;
 }
 .view-transactions-btn {background:#23262f; color:#fff; padding:0.7rem 1.2rem; border-radius:6px; border:none; font-size:1rem; font-weight:600; cursor:pointer;}
 @media (max-width: 500px) {
